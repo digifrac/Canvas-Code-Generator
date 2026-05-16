@@ -1,0 +1,231 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%233b82f6%22/%3E%3Cstop offset=%221%22 stop-color=%22%238b5cf6%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%22100%22 height=%22100%22 rx=%2218%22 fill=%22url(%23g)%22/%3E%3Ctext x=%2250%22 y=%2270%22 font-family=%22system-ui,sans-serif%22 font-size=%2260%22 font-weight=%22700%22 fill=%22white%22 text-anchor=%22middle%22%3EC%3C/text%3E%3C/svg%3E">
+<title>Canvas Code Generator - Free Animated Canvas Effects Tool</title>
+<meta name="description" content="The Canvas Code generator. Tweak 12 professional animated HTML5 canvas effects in real time. Export to standalone HTML, JS, React, embed snippet or PNG. Free, MIT licensed.">
+<link rel="canonical" href="https://canvascodegenerator.com/canvas-code">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://canvascodegenerator.com/canvas-code">
+<meta property="og:title" content="Canvas Code Generator">
+<meta property="og:description" content="Tweak 12 animated canvas effects in real time and export to HTML, JS, React, embed or PNG.">
+<link rel="stylesheet" href="css/style.css">
+
+<script src="js/effects/BaseEffect.js"></script>
+<script src="js/effects/Fireworks.js"></script>
+<script src="js/effects/MatrixRain.js"></script>
+<script src="js/effects/ParticleNetwork.js"></script>
+<script src="js/effects/CanvasSnow.js"></script>
+<script src="js/effects/DynamicBlob.js"></script>
+<script src="js/effects/NoiseGradientFlow.js"></script>
+<script src="js/effects/InteractiveStarfield.js"></script>
+<script src="js/effects/InteractiveFlowLines.js"></script>
+<script src="js/effects/HexagonMesh.js"></script>
+<script src="js/effects/WaveformSineWaves.js"></script>
+<script src="js/effects/NeonLightTrails.js"></script>
+<script src="js/effects/AnimatedNoiseTexture.js"></script>
+<!-- Geometric3DMesh + TextParticleReveal cut from launch catalog. Files
+     remain on disk for future revival; uncomment to re-enable.
+<script src="js/effects/Geometric3DMesh.js"></script>
+<script src="js/effects/TextParticleReveal.js"></script>
+-->
+<script src="js/effects/catalog.js"></script>
+<script src="js/controls.js"></script>
+<script src="js/export/htmlExporter.js"></script>
+<script src="js/export/jsExporter.js"></script>
+<script src="js/export/reactExporter.js"></script>
+<script src="js/export/embedExporter.js"></script>
+<script src="js/app.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body>
+
+<div class="layout" x-data="canvasApp()" x-init="init()">
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">Canvas Code</div>
+      <div class="effect-name">Effect: <span x-text="catalog[effectId]?.name || ''"></span></div>
+    </div>
+    <div class="topbar-center">
+      <a class="btn home-btn" href="index.html" title="Back to home">Home</a>
+    </div>
+    <div class="actions">
+      <!-- UI theme toggle - chrome only, independent of canvas BG. -->
+      <button class="btn" @click="toggleTheme()" x-text="theme === 'dark' ? 'Light' : 'Dark'"></button>
+
+      <!-- Canvas background colour - flows through to all exports so the
+           output matches the preview. -->
+      <div class="dropdown" x-data="{open:false}" @click.outside="open=false">
+        <button class="btn" @click="open = !open">
+          Canvas: <span x-text="canvasBgLabel()"></span> ▾
+        </button>
+        <div class="dropdown-menu" x-show="open" x-cloak x-transition.opacity>
+          <template x-for="opt in canvasBgOptions" :key="opt.id">
+            <button class="dropdown-item"
+                    @click="setCanvasBg(opt.id); open=false"
+                    :class="{ active: canvasBg === opt.id }">
+              <span x-text="opt.label"></span>
+              <span class="dropdown-hint" x-text="opt.color"></span>
+            </button>
+          </template>
+        </div>
+      </div>
+
+      <!-- Preview viewport - constrains the canvas to a target aspect ratio
+           so you can see how the effect will look at the destination size
+           BEFORE pasting the export anywhere. -->
+      <div class="dropdown" x-data="{open:false}" @click.outside="open=false">
+        <button class="btn" @click="open = !open">
+          Preview: <span x-text="previewLabel()"></span> ▾
+        </button>
+        <div class="dropdown-menu" x-show="open" x-cloak x-transition.opacity>
+          <template x-for="opt in previewOptions" :key="opt.id">
+            <button class="dropdown-item"
+                    @click="setPreviewMode(opt.id); open=false"
+                    :class="{ active: previewMode === opt.id }">
+              <span x-text="opt.label"></span>
+              <span class="dropdown-hint" x-text="opt.hint"></span>
+            </button>
+          </template>
+        </div>
+      </div>
+
+      <button class="btn" @click="resetParams()">Reset</button>
+
+      <!-- Export menu - local Alpine state for the dropdown -->
+      <div class="dropdown" x-data="{open:false}" @click.outside="open=false">
+        <button class="btn primary" @click="open = !open">Export ▾</button>
+        <div class="dropdown-menu" x-show="open" x-cloak x-transition.opacity>
+          <button class="dropdown-item" @click="exportHTML();   open=false">Standalone HTML</button>
+          <button class="dropdown-item" @click="exportJS();     open=false">Plain JS file</button>
+          <button class="dropdown-item" @click="exportReact();  open=false">React component</button>
+          <button class="dropdown-item" @click="exportEmbed();  open=false">Embed snippet</button>
+          <div class="dropdown-sep"></div>
+          <button class="dropdown-item" @click="exportPNG();    open=false">PNG snapshot</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Left sidebar: effect picker, grouped by category -->
+  <aside class="left-sidebar">
+    <h3 class="cat-title">Effects</h3>
+    <template x-for="(ids, cat) in effectsByCategory" :key="cat">
+      <div class="effect-group">
+        <h4 class="effect-group-title" x-text="cat"></h4>
+        <template x-for="id in ids" :key="id">
+          <button class="effect-item"
+                  :class="{ active: effectId === id }"
+                  @click="switchEffect(id)">
+            <span class="effect-item-name" x-text="catalog[id].name"></span>
+            <span class="effect-item-desc" x-text="catalog[id].description"></span>
+          </button>
+        </template>
+      </div>
+    </template>
+  </aside>
+
+  <main class="stage">
+    <canvas id="stage" width="1280" height="720"></canvas>
+  </main>
+
+  <aside class="sidebar">
+    <template x-for="cat in categories" :key="cat">
+      <section class="cat">
+        <h3 class="cat-title" x-text="cat"></h3>
+        <template x-for="key in controlsByCategory[cat]" :key="key">
+          <div class="ctrl">
+            <label class="ctrl-label">
+              <span x-text="registry[key].label"></span>
+              <span class="ctrl-value"
+                    x-show="registry[key].type === 'slider'"
+                    x-text="formatValue(params[key])"></span>
+            </label>
+
+            <!-- slider -->
+            <template x-if="registry[key].type === 'slider'">
+              <input type="range"
+                     :min="registry[key].min"
+                     :max="registry[key].max"
+                     :step="registry[key].step"
+                     x-model.number="params[key]">
+            </template>
+
+            <!-- text input (used by Text Reveal's textContent, etc.) -->
+            <template x-if="registry[key].type === 'text'">
+              <input type="text" class="ctrl-text" x-model.lazy="params[key]" placeholder="Type your text...">
+            </template>
+
+            <!-- color -->
+            <template x-if="registry[key].type === 'color'">
+              <input type="color" x-model="params[key]">
+            </template>
+
+            <!-- toggle -->
+            <template x-if="registry[key].type === 'toggle'">
+              <label class="switch">
+                <input type="checkbox" x-model="params[key]">
+                <span class="slider-knob"></span>
+              </label>
+            </template>
+
+            <!-- select -->
+            <template x-if="registry[key].type === 'select'">
+              <select x-model="params[key]">
+                <template x-for="opt in registry[key].options" :key="opt.value">
+                  <option :value="opt.value" x-text="opt.label"></option>
+                </template>
+              </select>
+            </template>
+
+            <p class="ctrl-desc" x-text="registry[key].description"></p>
+          </div>
+        </template>
+      </section>
+    </template>
+  </aside>
+
+  <!--
+    Sponsor / support footer.
+    Swap the two URLs below to point at your real Digital Fracture site
+    and your real Buy Me a Coffee handle. Keep markup as-is.
+  -->
+  <footer class="sitefoot">
+    <span>
+      Built by
+      <a href="https://digitalfracture.co.uk" target="_blank" rel="noopener">Digital Fracture</a>
+      · Free under MIT
+    </span>
+    <a class="bmc-link"
+       href="https://www.buymeacoffee.com/digitalfracture"
+       target="_blank"
+       rel="noopener"
+       title="Support development">
+      Buy me a coffee
+    </a>
+  </footer>
+
+  <!-- Export modal -->
+  <div class="modal" x-show="exportOpen" @click.self="exportOpen = false" x-cloak>
+    <div class="modal-card">
+      <header>
+        <h2 x-text="exportTitle"></h2>
+        <button class="btn" @click="copyExport()">Copy</button>
+        <button class="btn" @click="downloadExport()" x-text="'Download ' + exportFilename"></button>
+        <a class="btn bmc-btn"
+           href="https://www.buymeacoffee.com/digitalfracture"
+           target="_blank"
+           rel="noopener">Buy me a coffee</a>
+        <button class="btn" @click="exportOpen = false">Close</button>
+      </header>
+      <pre><code x-text="exportCode"></code></pre>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>
